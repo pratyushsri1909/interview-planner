@@ -1,6 +1,6 @@
 # Interview Planner
 
-**[Try the live app](https://interview-planner-m13b.onrender.com/)** · [Run locally](#run-locally) · [See the tests](Backend/test) · [API health](https://interview-planner-m13b.onrender.com/api/health)
+**[Try the live app](https://interview-planner-m13b.onrender.com/)** · [Architecture](#how-the-app-fits-together) · [Run locally](#run-locally) · [See the tests](Backend/test) · [API health](https://interview-planner-m13b.onrender.com/api/health)
 
 If I put *“built a REST API with Express and MongoDB”* on my résumé, I want to be ready for the follow-up. How did I make sure one user couldn’t read another user’s reports? Why did I choose that database index?
 
@@ -18,7 +18,69 @@ You can get a feel for the app without uploading a résumé. Sign in, create a p
 
 > The free Render instance can take about a minute to wake up. The demo is for adults using it professionally in [eligible regions](https://ai.google.dev/gemini-api/docs/available-regions) outside the EEA, UK and Switzerland. Remove names, contact details and any personal or confidential information from both inputs. MongoDB stores the submitted text and reports. Google may review content sent to Gemini. [Privacy details](https://interview-planner-m13b.onrender.com/privacy) · [Gemini terms](https://ai.google.dev/gemini-api/terms)
 
-## How I handled résumé tailoring
+## How the app fits together
+
+I deployed the React build and the Express API together on Render. The browser uses one HTTPS origin for the app and its API calls. Express handles the Atlas connection and the Gemini requests.
+
+```mermaid
+flowchart LR
+    UI("React app<br/>Practice and preview")
+    subgraph Host["Render · One Node.js service"]
+        API("Express API<br/>Auth and ownership")
+        AI("AI service<br/>Zod and evidence")
+        PDF("PDFKit<br/>In-memory export")
+        API <--> AI
+        API <--> PDF
+    end
+    DB[("MongoDB Atlas<br/>Users and reports<br/>Revoked tokens")]
+    LLM("Google Gemini<br/>Plans and selections")
+
+    UI <-->|HTTPS| API
+    API <-->|Mongoose| DB
+    AI <--> LLM
+
+    classDef paper fill:#FFF2C2,stroke:#9C7316,color:#252117
+    classDef mint fill:#DBF2DE,stroke:#367554,color:#193D2D
+    classDef lilac fill:#ECE5FF,stroke:#785AAC,color:#39275D
+    classDef peach fill:#FFE3D7,stroke:#BD512C,color:#5A2516
+    class UI paper
+    class API,DB mint
+    class AI,LLM lilac
+    class PDF peach
+```
+
+[React screens](Frontend/src/features/interview/pages) · [Express routes](Backend/src/routes/interview.routes.js) · [AI service](Backend/src/services/ai.service.js) · [Hosted PDF renderer](Backend/src/services/hostedPdf.js)
+
+### From an upload to a saved plan
+
+You can upload a text-based PDF or DOCX, type a profile, or use both. Before I save a plan, I check that the excerpt about your experience appears in your profile and the excerpt about the role appears in the job description.
+
+```mermaid
+sequenceDiagram
+    participant UI as React
+    participant API as Express
+    participant AI as Gemini
+    participant DB as Atlas
+
+    UI->>API: Profile and job description
+    API->>DB: Check session and account
+    DB-->>API: Active user
+    Note right of API: Extract and check text
+    API->>AI: Send profile text and job brief
+    AI-->>API: Structured interview plan
+    Note right of API: Check fields and quotes
+    alt Checks pass
+        API->>DB: Save report with owner ID
+        DB-->>API: Saved report
+        API-->>UI: Open plan
+    else Invalid plan or missing evidence
+        API-->>UI: Show error without saving
+    end
+```
+
+Reopening a plan takes a shorter path. The [report controller](Backend/src/controllers/interview.controller.js) looks up the report by its ID and the signed-in user’s ID. That read uses no Gemini quota.
+
+### How I handled résumé tailoring
 
 I wanted to be able to defend every line in the PDF during an interview. If a job asks for Redis and my résumé only mentions MongoDB, Redis belongs on my study list. It shouldn’t turn up as experience on my résumé.
 
@@ -26,15 +88,65 @@ So I gave Gemini a narrower job. It gets numbered lines from the profile and pic
 
 If the selection fails validation or Gemini runs out of quota, the app labels the export **Standard** and keeps the original text in order. You can also choose Standard yourself to skip the AI request. Both versions use the same PDF for preview and download.
 
-## How the app fits together
+```mermaid
+flowchart TD
+    A("Load your saved report") --> B{"Export mode"}
+    B -->|Tailored| C("Gemini picks line ranges")
+    B -->|Standard| E("Keep the original order")
+    C -->|Valid ranges| D("Group selected lines")
+    C -->|Invalid or over quota| E
+    D --> F("Tailored PDF")
+    E --> G("Standard PDF")
+    F --> H(["Preview and download"])
+    G --> H
 
-| Area | Implementation |
-| --- | --- |
-| [Frontend](Frontend/src/features/interview/pages) | React, Vite, React Router, Context and Sass. Flashcards and list view share the same saved questions. |
-| [API](Backend/src/controllers/interview.controller.js) | Express on Node.js. Report lookups include both the report ID and the signed-in user’s ID. |
-| [Data](Backend/src/models) | MongoDB Atlas and Mongoose. A compound index supports fetching each user’s newest plans first. |
-| [AI](Backend/src/services/ai.service.js) | Gemini returns structured data. Zod checks the report shape, and the server verifies that the quoted excerpts occur in the supplied text. |
-| [Documents](Backend/src/services/resume.service.js) | The server extracts text from PDF and DOCX files in memory. I used Puppeteer locally and [PDFKit on Render](Backend/src/services/hostedPdf.js) to avoid launching Chrome for each download on the free instance. |
+    classDef paper fill:#FFF2C2,stroke:#9C7316,color:#252117
+    classDef mint fill:#DBF2DE,stroke:#367554,color:#193D2D
+    classDef lilac fill:#ECE5FF,stroke:#785AAC,color:#39275D
+    classDef peach fill:#FFE3D7,stroke:#BD512C,color:#5A2516
+    class A,B paper
+    class C lilac
+    class D,F mint
+    class E,G peach
+    class H mint
+```
+
+I use Puppeteer locally and PDFKit on Render to avoid launching Chrome for each download on the free instance.
+
+### How I store plans in MongoDB
+
+One account can own many reports. I keep the questions, skill gaps and daily tasks inside the report, so opening a saved plan takes one report lookup.
+
+```mermaid
+erDiagram
+    users ||..o{ interviewreports : owns
+    users {
+        ObjectId _id PK
+        String username UK
+        String email UK
+        String password "bcrypt hash"
+    }
+    interviewreports {
+        ObjectId _id PK
+        ObjectId user FK
+        String title
+        Number matchScore
+        Array technicalQuestions
+        Array behavioralQuestions
+        Array skillGaps
+        Array preparationPlan
+        Date createdAt
+    }
+    blacklisttokens {
+        ObjectId _id PK
+        String token "indexed"
+        Date createdAt "24-hour TTL"
+    }
+```
+
+The diagram shows selected fields from the [Mongoose models](Backend/src/models). The `user` field is a Mongoose reference. I indexed it together with `createdAt` so **My Plans** can fetch one account’s recent reports efficiently.
+
+The separate `blacklisttokens` collection records revoked sessions. The [authentication middleware](Backend/src/middlewares/auth.middleware.js) checks it on protected requests. MongoDB’s TTL index clears old entries after 24 hours.
 
 ## Run locally
 
