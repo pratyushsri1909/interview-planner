@@ -1,5 +1,9 @@
 # Interview Planner
 
+**[Open the live app ↗](https://interview-planner-m13b.onrender.com/)** · [API health](https://interview-planner-m13b.onrender.com/api/health)
+
+The free Render service sleeps when idle. Allow about a minute for the first visit. Use de-identified, non-confidential text only.
+
 A MERN interview preparation studio for turning a de-identified technical profile and a job description into a focused week of practice.
 
 ## How it works
@@ -51,6 +55,8 @@ npm --prefix Backend run test:browser
 ```
 
 These tests use isolated databases. The opt-in live tests require de-identified inputs and consume Gemini quota.
+
+The hosted smoke test verified a new PDF upload, five technical and five behavioral questions, seven days of practice, saved report retrieval and a tailored PDF. It checked that the exported text came from the uploaded profile and that no standard fallback was used.
 
 ## Deployment and privacy
 
