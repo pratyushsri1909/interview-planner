@@ -1,0 +1,44 @@
+.auth-layout {
+    min-height:calc(100dvh - 66px);display:grid;grid-template-columns:1fr 1fr;align-items:center;
+    section {position:relative;display:grid;grid-template-columns:1fr 40%;gap:var(--gap);align-items:center;background:var(--soft);height:100%;padding:var(--margin);border-right:1px solid var(--ink)}
+    section>span {position:absolute;inset:auto var(--margin) 2rem;padding-top:.85rem;border-top:1px solid var(--line);color:var(--muted)}
+    section p {margin-top:1rem}
+    figcaption {margin-top:.4rem;color:var(--muted)}
+    h1 {font-size:clamp(1.7rem,3.1vw,4rem)}
+    h1 em {display:block}
+    img {display:block;filter:grayscale(1);width:100%;aspect-ratio:3/4;object-fit:cover;border:1px solid}
+    .form-container {--gap:18px;width:min(450px,84%);margin:3rem auto}
+    .form-container>h2 {margin-top:-.9rem}
+    .form-container>p {margin-top:-.6rem}
+    .orange:hover:not(:disabled) {background:var(--ink);border-color:var(--ink)}
+    h2 {font-size:clamp(2rem,3vw,3rem)}
+    label {display:block;margin-bottom:6px}
+    .password {position:relative}
+    .password input {padding-right:5rem}
+    .password button {position:absolute;inset:0 0 0 auto;width:3.5rem;display:grid;place-items:center}
+    .row {padding-top:1rem;border-top:1px solid var(--line);font-size:.9rem}
+}
+@media(min-width:1001px){
+    .auth-header {position:relative;background:linear-gradient(to right,var(--soft) calc(50% - 1px),var(--ink) calc(50% - 1px) 50%,var(--base) 50%);border-bottom:0}
+    .auth-header .mast {height:80px;width:50%;margin-left:0}
+    .auth-layout {min-height:calc(100dvh - 80px)}
+}
+.auth-header~footer {display:none}
+@media(max-width:1000px){
+    .auth-layout {grid-template-columns:1fr;align-content:center;max-width:680px;margin:auto;padding:var(--margin)}
+    .auth-layout section {grid-template-columns:1fr 30%;border:0;padding:0 0 1.5rem;background:none}
+    .auth-layout section>span,.auth-layout figcaption {display:none}
+    .auth-layout h1 em {display:inline}
+    .auth-layout section p {font-size:.95rem}
+    .auth-layout img {aspect-ratio:4/3}
+    .auth-layout .form-container {width:100%;margin:0;background:var(--paper);padding:var(--gap);border:1px solid;box-shadow:3px 3px}
+    .auth-layout .form-container h2 {text-transform:uppercase;font-size:1.7rem}
+}
+@media(max-width:600px){
+    .auth-layout section {display:none}
+    .auth-layout .form-container {background:none;border:0;box-shadow:none;padding:0}
+    .auth-layout {align-content:start;padding-block:2rem;min-height:calc(100dvh - 59px)}
+    .auth-layout .form-container {min-height:calc(100dvh - 59px - 4rem)}
+    .auth-layout .row {margin-top:auto}
+    .auth-layout form {border-top:1px solid;padding-top:1.25rem}
+}

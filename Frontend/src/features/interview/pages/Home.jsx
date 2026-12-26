@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router"
+import { useInterview } from "../hooks/useInterview"
+import "../style/home.scss"
+import FreeTierNotice from "../components/FreeTierNotice"
+
+function Analysis() {
+    useEffect(() => { window.scrollTo(0, 0) }, [])
+    return <main className="wrap page split welcome analysis" role="status">
+        <div className="stack">
+            <span className="chip butter">Google Gemini · Analysis in progress</span>
+            <h1>Preparing <em>your</em> interview plan.</h1>
+            <p>Keep this page open. Your report will appear here when the analysis is complete.</p>
+            <div className="loader"/>
+            <span className="label accent">Comparing your profile with the role…</span>
+            <p className="muted">Your report includes an estimated match, practice questions, skills to review and a seven-day preparation roadmap.</p>
+        </div>
+        <div className="paper desk"><div className="row label"><span className="accent">Studio synthesis</span>Your experience + target role</div>
+            <div className="documents" aria-hidden="true"><span>Profile</span><span>Job brief</span><span>Interview report</span></div>
+        </div>
+    </main>
+}
+
+export default function Home() {
+    const { busy, error, setError, generateReport } = useInterview({ history:false })
+    const [jobDescription,setJobDescription] = useState("")
+    const [selfDescription,setSelfDescription] = useState("")
+    const [resumeFile,setResumeFile] = useState(null)
+    const [fileError,setFileError] = useState("")
+    const [validate,setValidate] = useState(false)
+    const [confirmed,setConfirmed] = useState(false)
+    const active = useRef(false)
+    useEffect(() => {
+        active.current = true
+        return () => { active.current = false }
+    }, [])
+    const jobField = useRef(null)
+    const profileField = useRef(null)
+    const navigate = useNavigate()
+    const hasProfile = Boolean(resumeFile || selfDescription.trim())
+    const hasJob = Boolean(jobDescription.trim())
+
+    function selectFile(file) {
+        setError("")
+        setFileError("")
+        if (file && (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 5 * 1024 * 1024)) {
+            setResumeFile(null)
+            return setFileError("Choose a non-empty PDF or DOCX up to 5 MB. The file was not attached.")
+        }
+        setResumeFile(file)
+    }
+
+    async function handleGenerateReport(e) {
+        e.preventDefault()
+        if (busy) return
+        setValidate(true)
+        if (!hasJob) return jobField.current.focus()
+        if (!hasProfile) return profileField.current.focus()
+        if (import.meta.env.PUBLIC_DEMO && !confirmed) {
+            e.currentTarget.querySelector('input[type="checkbox"][required]')?.reportValidity()
+            return
+        }
+        const data = await generateReport({ jobDescription, selfDescription, resumeFile })
+        if (data && active.current) navigate("/interview/" + data._id)
+    }
+
+    const feedback = useRef(null)
+    useEffect(() => { if (error) feedback.current?.focus() }, [error])
+    if (busy) return <Analysis/>
+    return <main className="wrap page stack new-plan">
+        <div className="row brief-head">
+            <div><span className="kicker">02. New interview dossier</span>
+                <h1>Prepare <em>your</em> brief.</h1></div>
+            <div className="actions label" role="status">
+                <span className={"chip "+(hasProfile?"sage":validate?"coral":"butter")}>{hasProfile?"✓ Profile provided":"1. Add your profile"}</span>
+                <span className={"chip "+(hasJob?"sage":validate?"coral":"butter")}>{hasJob?"✓ Job description provided":"2. Add the job description"}</span>
+            </div>
+        </div>
+        <form className="stack" noValidate onSubmit={handleGenerateReport}>
+            {validate && (!hasJob || !hasProfile) && <div className="validation-summary" role="alert">
+                <strong>We need two inputs to create a plan.</strong>
+                <p>Include a target job description and either a résumé or a self-description.</p>
+            </div>}
+            {error && <div role="alert" className="paper recovery stack" ref={feedback} tabIndex="-1">
+                <span className="label accent">Analysis interrupted</span>
+                <h2>We couldn’t finish your plan.</h2>
+                <p>{error}</p>
+                <p>Your inputs are still on this page. You can review them below or retry.</p>
+                <div className="actions">
+                    <button type="submit" className="button primary-button">Retry analysis</button>
+                    <button type="button" className="button" onClick={()=>{setError("");profileField.current.focus()}}>Edit inputs</button>
+                    <Link className="inline" to="/plans" target="_blank">Check saved plans ↗</Link>
+                </div>
+            </div>}
+            <div className="two brief">
+                <section className="paper stack">
+                    <div className="row"><h2><em>01.</em> Your experience</h2><span className="chip">Résumé or profile</span></div>
+                    <p>Upload a de-identified résumé or describe your experience. Remove names, contact details and any other personal or confidential information first.</p>
+                    <div className="upload-section">
+                        <label className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{
+                            e.preventDefault()
+                            if (e.dataTransfer.files.length!==1) {
+                                selectFile(null)
+                                return setFileError("Drop one resume at a time. No resume is selected.")
+                            }
+                            selectFile(e.dataTransfer.files[0])
+                        }}>
+                            <input type="file" name="resume" id="resume" accept=".pdf,.docx" aria-label="Upload resume" onChange={e=>{
+                                if (e.target.files[0]) selectFile(e.target.files[0])
+                                e.target.value=""
+                            }}/>
+                            <svg width="34" height="40" viewBox="0 0 24 28" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                <path d="M3 2H14L21 9V26H3Z M14 2V9H21 M12 22V12 M8 16L12 12L16 16"/>
+                            </svg>
+                            <strong>Click to upload or drag &amp; drop</strong>
+                            <small>PDF or DOCX up to 5 MB · PDF limit of 20 pages</small>
+                            <span className="button">{resumeFile?"Replace file":"Select résumé file"} ↑</span>
+                        </label>
+                        {resumeFile && <div className="row sage attachment">
+                            <span>✓ {resumeFile.name} ({Math.ceil(resumeFile.size/1024)} KB)</span>
+                            <button type="button" className="text-button" onClick={()=>selectFile(null)}>Remove resume</button>
+                        </div>}
+                        {fileError && <p role="alert">{fileError} You can use the text field below.</p>}
+                    </div>
+                    <div className="row label"><label htmlFor="selfDescription">Self-description or extra context</label><span>{selfDescription.length} / 5000</span></div>
+                    <textarea ref={profileField} id="selfDescription" maxLength={5000} value={selfDescription}
+                        aria-invalid={validate&&!hasProfile} placeholder="Describe your experience, key skills and projects."
+                        onChange={e=>{setSelfDescription(e.target.value);setError("")}} />
+                    {validate&&!hasProfile && <p role="alert">Add a resume or self-description.</p>}
+                </section>
+                <section className="paper stack">
+                    <div className="row"><h2><em>02.</em> Target job description</h2><span className="chip butter">Required</span></div>
+                    <p>Your résumé describes your background. The job description tells us which role to prepare for.</p>
+                    <div className="row label"><label htmlFor="jobDescription">Job description · Required</label><span>{jobDescription.length} / 5000</span></div>
+                    <textarea ref={jobField} id="jobDescription" required maxLength={5000} value={jobDescription}
+                        aria-invalid={validate&&!hasJob} placeholder="Paste the job title, responsibilities and required skills from the listing."
+                        onChange={e=>{setJobDescription(e.target.value);setError("")}}/>
+                    {validate&&!hasJob && <p role="alert">Enter your target job description. It’s required even with a résumé.</p>}
+                    <p className="note muted">Google Gemini receives your profile text and job description. Use only non-personal, non-confidential text. Both inputs are saved with your report. <Link className="inline" to="/privacy" target="_blank">Privacy &amp; data ↗</Link></p>
+                    <FreeTierNotice checked={confirmed} onChange={setConfirmed}/>
+                    <div className="row"><span className="label">Saved to My Plans</span>
+                        <button className="button primary-button generate-btn" type="submit">{error?"Try again":"Generate my interview plan"} ↗</button></div>
+                </section>
+            </div>
+        </form>
+    </main>
+}

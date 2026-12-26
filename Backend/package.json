@@ -1,0 +1,40 @@
+{
+  "name": "yt-genai",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "render-build": "npm ci --prefix ../Frontend --include=dev && npm run build --prefix ../Frontend && npm ci --omit=dev",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser.e2e.js",
+    "test:live": "node --test test/gemini.live.js",
+    "test:live:browser": "node --test test/browser.live.js",
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db": "node scripts/local-db.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@google/genai": "^1.42.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.2.1",
+    "multer": "^2.5.0",
+    "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.21.0",
+    "puppeteer": "^26.3.0",
+    "saxes": "^6.0.0",
+    "yauzl": "^3.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^12.1.0"
+  }
+}
