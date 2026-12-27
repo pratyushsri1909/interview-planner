@@ -5,7 +5,7 @@ const mongoose = require("mongoose")
 async function connectToDB() {
 
     try {
-        await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000 })
+        await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 15000 })
         await Promise.all(Object.values(mongoose.models).map(model => model.init()))
 
         console.log("Connected to Database")

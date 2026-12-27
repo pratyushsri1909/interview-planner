@@ -1,4 +1,5 @@
 import { api } from "../../../api"
+import { runJob, waitForServer } from "./jobs"
 
 const demoHeaders = import.meta.env.PUBLIC_DEMO ? { "X-Demo-Eligibility": "confirmed" } : {}
 
@@ -6,16 +7,17 @@ const demoHeaders = import.meta.env.PUBLIC_DEMO ? { "X-Demo-Eligibility": "confi
 /**
  * @description Service to generate interview report based on user self description, resume and job description.
  */
-export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile }) => {
+export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile }, options) => {
 
     const formData = new FormData()
     formData.append("jobDescription", jobDescription)
     formData.append("selfDescription", selfDescription)
     if (resumeFile) formData.append("resume", resumeFile)
 
-    const response = await api.post("/api/interview/", formData, { headers: demoHeaders })
-
-    return response.data
+    const job = await runJob(options, config => api.post("/api/interview/", formData, {
+        ...config, headers: { ...config.headers, ...demoHeaders }
+    }))
+    return { interviewReport: { _id: job.reportId } }
 
 }
 
@@ -43,11 +45,22 @@ export const getAllInterviewReports = async () => {
 /**
  * @description Service to generate resume pdf based on user self description, resume content and job description.
  */
-export const generateResumePdf = async ({ interviewReportId, standardOnly }) => {
-    const response = await api.post(`/api/interview/resume/pdf/${interviewReportId}`, null, {
-        headers: standardOnly ? {} : demoHeaders,
-        params: { preview: 1, mode: standardOnly ? "standard" : undefined }
-    })
+export const generateResumePdf = async ({ interviewReportId, standardOnly }, options) => {
+    const endpoint = `/api/interview/resume/pdf/${interviewReportId}`
+    let response
+    if (standardOnly) {
+        await waitForServer(options.progress)
+        response = await api.post(endpoint, null, {
+            params: { preview: 1, mode: "standard" }, timeout: 90000, headers: { "X-Account-Id": options.user }
+        })
+    } else {
+        response = await runJob(options, config => api.post(endpoint, null, {
+            ...config, headers: { ...config.headers, ...demoHeaders }, params: { preview: 1 }
+        }), async (job, config) => {
+            if (job.reportId !== interviewReportId) throw new Error("Export belongs to another plan.")
+            return api.get(`/api/interview/jobs/${job.key}/pdf`, { ...config, params: { preview: 1 }, timeout: 90000 })
+        })
+    }
     const { preview, pdf } = response.data
     const bytes = Uint8Array.from(atob(pdf), char => char.charCodeAt(0))
     if (String.fromCharCode(...bytes.slice(0,5)) !== "%PDF-") throw new Error("The server did not return a PDF.")

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router"
 import { useAuth } from "../../auth/hooks/useAuth"
 import { useInterview } from "../hooks/useInterview"
+import { pendingKey } from "../services/jobs"
 import { Loading } from "../../../Layout"
 import "../style/home.scss"
 
@@ -67,12 +68,14 @@ export default function Workspace({ archive=false }) {
     if (loading) return <Loading>Loading saved plans…</Loading>
     if (loadError) return <main className="loading-screen"><p role="alert">{loadError}</p>
         <button className="button" onClick={()=>window.location.reload()}>Retry</button></main>
-    if (!reports.length && !archive) return <FirstPlan username={user.username}/>
+    const pending = pendingKey(user.id)
+    if (!reports.length && !archive && !pending) return <FirstPlan username={user.username}/>
     const shown = archive ? reports.filter(plan=>plan.title.toLowerCase().includes(query.trim().toLowerCase()))
         .sort((a,b)=>sort==="match" ? b.matchScore-a.matchScore : sort==="role" ? a.title.localeCompare(b.title)
             : sort==="old" ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt))
         : reports.slice(0,3)
     return <main className={"wrap page stack "+(archive?"archive":"workspace")}>
+        {pending && <Link className="note butter inline" to="/new">Check your recent plan request ↗</Link>}
         {archive ? <>
             <span className="kicker">Saved archive · {reports.length} {reports.length===1?"plan":"plans"}</span>
             <div className="row"><h1>My interview <em>plans.</em></h1><Link className="button primary-button" to="/new">+ Create new plan</Link></div>
@@ -85,7 +88,7 @@ export default function Workspace({ archive=false }) {
                 </select>
             </div>}
         </> : <>
-            <Latest plan={reports[0]} total={reports.length} name={user.username} stats={latestStats}/>
+            {reports.length > 0 && <Latest plan={reports[0]} total={reports.length} name={user.username} stats={latestStats}/>}
             <div className="row"><h2>Your interview archive</h2><Link className="label inline" to="/plans">View all ↗</Link></div>
         </>}
         {shown.length ? <ol className="plan-list">{shown.map((plan,i)=><li key={plan._id} className="report-item">

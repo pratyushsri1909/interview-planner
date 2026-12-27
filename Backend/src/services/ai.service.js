@@ -86,6 +86,9 @@ async function generateStructured(instruction, data, schema, model) {
         })
     } catch (error) {
         console.error("Gemini request failed", error.name, error.status)
+        if (["AbortError", "TimeoutError"].includes(error.name) || /timeout|timed out|aborted/i.test(error.message)) {
+            throw new HttpError(504, "Gemini took too long to respond. Please try again shortly.")
+        }
         if (error.status === 403 && /free tier is (?:not available|unavailable) for this project/i.test(error.message)) {
             throw new HttpError(503, "Google has not enabled the Gemini free tier for this project. The server needs a key from a free-tier eligible project.")
         }
@@ -194,13 +197,16 @@ async function printPdf(body) {
     }
 }
 
-async function generateResumePdf({ resume, selfDescription, jobDescription, standardOnly = false }, generate = generateStructured) {
-    const lines = [resume, selfDescription].filter(Boolean)
+function candidateLines(resume, selfDescription) {
+    return [resume, selfDescription].filter(Boolean)
         .flatMap(value => value.split(/\r\n?|\n/)).map(cleanProfileLine).filter(Boolean)
+}
+
+async function prepareResume({ resume, selfDescription, jobDescription, standardOnly = false }, generate = generateStructured) {
+    const lines = candidateLines(resume, selfDescription)
     if (!lines.length) throw new HttpError(400, "This report has no candidate profile.")
-    if (standardOnly) return standardExport(resume?.trim() || selfDescription)
+    if (standardOnly) return { mode: "standard" }
     checkInputs([resume, selfDescription, jobDescription])
-    let selected
     try {
         const selection = await generate(
             `Select and order the most relevant candidate lines for a 1–2 page ATS-friendly resume for this job.
@@ -215,13 +221,23 @@ async function generateResumePdf({ resume, selfDescription, jobDescription, stan
             { jobDescription, candidateLines: lines.map((content, i) => ({ line: i + 1, content })) },
             selectionSchema, process.env.GEMINI_RESUME_MODEL?.trim()
         )
-        selected = resumeSchema.parse(selectedResume(lines, selection))
+        resumeSchema.parse(selectedResume(lines, selection))
+        return { mode: "tailored", selection }
     } catch (error) {
         if (!(error instanceof HttpError || error instanceof InvalidSelection || error instanceof z.ZodError)) throw error
         console.warn("Standard resume export", error.status || error.name)
-        return standardExport(resume?.trim() || selfDescription, error.status === 429 ? "quota" : "unavailable")
+        return { mode: "standard", reason: error.status === 429 ? "quota" : error.status === 504 ? "timeout" : "unavailable" }
     }
+}
+
+async function renderPreparedResume({ resume, selfDescription }, prepared) {
+    if (prepared.mode === "standard") return standardExport(resume?.trim() || selfDescription, prepared.reason)
+    const selected = resumeSchema.parse(selectedResume(candidateLines(resume, selfDescription), prepared.selection))
     return { mode: "tailored", buffer: await renderResumePdf(selected), preview: selected }
 }
 
-module.exports = { generateInterviewReport, generateResumePdf, renderResumePdf, interviewReportSchema, geminiResponseSchema, generateStructured }
+async function generateResumePdf(input, generate = generateStructured) {
+    return renderPreparedResume(input, await prepareResume(input, generate))
+}
+
+module.exports = { generateInterviewReport, generateResumePdf, renderResumePdf, interviewReportSchema, geminiResponseSchema, generateStructured, prepareResume, renderPreparedResume, checkInputs }

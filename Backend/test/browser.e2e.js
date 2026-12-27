@@ -87,17 +87,32 @@ test("built SPA with Express, MongoDB and Chrome", { timeout: 300000 }, async t 
         await contains("profile.docx")
         // Hold the actual POST until the in-progress view has been checked at every width.
         await page.setRequestInterception(true)
-        let pending
+        let waking = true, disconnected = true, submissions = 0
+        const { promise: pending, resolve: accept } = Promise.withResolvers()
         const intercept = req => {
-            if (req.method() === "POST" && req.url() === url + "/api/interview/") pending = req
+            if (waking && req.url() === url + "/api/health") {
+                waking = false
+                return req.respond({ status: 502, body: "Starting" })
+            }
+            if (disconnected && req.url().includes("/api/interview/jobs/")) {
+                disconnected = false
+                return req.abort("failed")
+            }
+            if (req.method() === "POST" && req.url() === url + "/api/interview/") {
+                submissions++
+                accept(req)
+            }
             else req.continue()
         }
         page.on("request", intercept)
         await click(".generate-btn")
         await wait(".analysis")
         await fits("analysis")
-        await pending.continue()
+        await (await pending).continue()
         await contains("Gemini API key")
+        assert.equal(waking || disconnected, false)
+        assert.equal(submissions, 1)
+        t.diagnostic("Recovered from a cold-start gateway error and interrupted poll with one submission")
         await fits("recovery")
         page.off("request", intercept)
         await page.setRequestInterception(false)
@@ -108,6 +123,28 @@ test("built SPA with Express, MongoDB and Chrome", { timeout: 300000 }, async t 
         await contains("Gemini API key")
         assert.equal(await page.$eval("#selfDescription", e => e.value), "I test software")
         t.diagnostic("Registration, validation, responsive home and retained form passed")
+
+        // Reload after acceptance, before the first poll. The browser must look
+        // up this exact request without another upload or storing profile text.
+        await page.setViewport({ width: 390, height: 840 })
+        let uploads = 0
+        const count = req => {
+            if (req.method() === "POST" && req.url() === url + "/api/interview/") uploads++
+        }
+        page.on("request", count)
+        const [receipt] = await Promise.all([
+            page.waitForResponse(r => r.url() === url + "/api/interview/" && r.status() === 202),
+            click(".generate-btn")
+        ])
+        const { key } = await receipt.json()
+        assert.deepEqual(await page.evaluate(() => Object.entries(localStorage)
+            .filter(([k]) => k.startsWith("planner:v1:")).map(([,v]) => v)), [key])
+        await page.reload()
+        await contains("Gemini API key")
+        assert.equal(uploads, 1)
+        page.off("request", count)
+        t.diagnostic("Mobile reload restored the job with only its opaque ID")
+        await page.setViewport({ width: 1440, height: 850 })
 
         const user = await User.findOne({ email })
         const record = await Report.create({ ...savedPlan, user: user.id })
@@ -153,7 +190,7 @@ test("built SPA with Express, MongoDB and Chrome", { timeout: 300000 }, async t 
         await wait(".tailor")
         await fits("prepare")
         const [pdf] = await Promise.all([
-            page.waitForResponse(r => r.url().endsWith("/resume/pdf/" + record.id+"?preview=1"), { timeout: 90000 }),
+            page.waitForResponse(r => r.url().includes("/api/interview/jobs/") && r.url().endsWith("/pdf?preview=1"), { timeout: 90000 }),
             click(".tailor")
         ])
         assert.equal(pdf.status(), 200)

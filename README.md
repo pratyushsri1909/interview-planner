@@ -66,19 +66,29 @@ sequenceDiagram
     API->>DB: Check session and account
     DB-->>API: Active user
     Note right of API: Extract and check text
+    API->>DB: Queue once per user and request ID
+    API-->>UI: 202 Accepted
     API->>AI: Send profile text and job brief
     AI-->>API: Structured interview plan
     Note right of API: Check fields and quotes
     alt Checks pass
         API->>DB: Save report with owner ID
         DB-->>API: Saved report
+        UI->>API: Check request status
         API-->>UI: Open plan
     else Invalid plan or missing evidence
+        UI->>API: Check request status
         API-->>UI: Show error without saving
     end
 ```
 
 Reopening a plan takes a shorter path. The [report controller](Backend/src/controllers/interview.controller.js) looks up the report by its ID and the signed-in user’s ID. That read uses no Gemini quota.
+
+### If a phone loses its connection
+
+The browser checks that the API is ready before uploading. Once Express accepts a request, a [worker](Backend/src/services/generation.service.js) in the same free Render instance processes it from MongoDB. The browser keeps just the request ID for recovery. Reopen **New plan** to reconnect, or use **Resume export** on the same plan for a pending PDF. Both routes check who owns the request.
+
+The worker uses the request record’s database ID for the saved plan, so recovering a completed write can’t create another copy. Unfinished requests expire after an hour. The worker clears temporary input text when it finishes and keeps status and PDF line selections for a day. A sleeping service has to wake before it can resume work.
 
 ### How I handled résumé tailoring
 

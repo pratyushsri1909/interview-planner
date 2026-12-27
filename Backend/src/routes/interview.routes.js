@@ -5,6 +5,12 @@ const upload = require("../middlewares/file.middleware")
 const { rateLimit } = require("express-rate-limit")
 
 const interviewRouter = express.Router()
+interviewRouter.use(authMiddleware.authUser, (req, res, next) => {
+    if (req.get("X-Account-Id") && req.get("X-Account-Id") !== req.user.id) {
+        return res.status(409).json({ message: "Your account changed. Reload the page and sign in again." })
+    }
+    next()
+})
 function requireDemoConfirmation(req, res, next) {
     if (process.env.RENDER === "true" && req.get("X-Demo-Eligibility") !== "confirmed") {
         return res.status(400).json({ message: "Confirm eligibility and remove personal information before using Gemini." })
@@ -23,14 +29,16 @@ const generationLimit = rateLimit({
  * @description generate new interview report on the basis of user self description,resume pdf and job description.
  * @access private
  */
-interviewRouter.post("/", authMiddleware.authUser, requireDemoConfirmation, generationLimit, upload, interviewController.generateInterViewReportController)
+interviewRouter.post("/", requireDemoConfirmation, generationLimit, upload, interviewController.generateInterViewReportController)
+interviewRouter.get("/jobs/:key", interviewController.generationStatus)
+interviewRouter.get("/jobs/:key/pdf", generationLimit, interviewController.downloadGeneration)
 
 /**
  * @route GET /api/interview/report/:interviewId
  * @description get interview report by interviewId.
  * @access private
  */
-interviewRouter.get("/report/:interviewId", authMiddleware.authUser, interviewController.getInterviewReportByIdController)
+interviewRouter.get("/report/:interviewId", interviewController.getInterviewReportByIdController)
 
 
 /**
@@ -38,7 +46,7 @@ interviewRouter.get("/report/:interviewId", authMiddleware.authUser, interviewCo
  * @description get all interview reports of logged in user.
  * @access private
  */
-interviewRouter.get("/", authMiddleware.authUser, interviewController.getAllInterviewReportsController)
+interviewRouter.get("/", interviewController.getAllInterviewReportsController)
 
 
 /**
@@ -46,7 +54,7 @@ interviewRouter.get("/", authMiddleware.authUser, interviewController.getAllInte
  * @description generate resume pdf on the basis of user self description, resume content and job description.
  * @access private
  */
-interviewRouter.post("/resume/pdf/:interviewReportId", authMiddleware.authUser, (req, res, next) => {
+interviewRouter.post("/resume/pdf/:interviewReportId", (req, res, next) => {
     if (req.query.mode === "standard") return next()
     requireDemoConfirmation(req, res, next)
 }, generationLimit, interviewController.generateResumePdfController)

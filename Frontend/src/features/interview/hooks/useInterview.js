@@ -1,11 +1,14 @@
 import { getAllInterviewReports, generateInterviewReport, getInterviewReportById, generateResumePdf } from "../services/interview.api"
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useState, useCallback } from "react"
+import { useAuth } from "../../auth/hooks/useAuth"
 import { useParams } from "react-router"
 
 export const InterviewContext = createContext()
 
 export const useInterview = ({ history = true } = {}) => {
     const { interviewId } = useParams()
+    const { user } = useAuth()
+    const [progress, setProgress] = useState("")
     const { report, setReport, reports, setReports } = useContext(InterviewContext)
     const [loaded, setLoaded] = useState(null)
     const [busy, setBusy] = useState(false)
@@ -28,25 +31,28 @@ export const useInterview = ({ history = true } = {}) => {
         return () => { current = false }
     }, [history, interviewId, key, setReport, setReports])
 
-    const generateReport = async fields => {
+    const generateReport = useCallback(async fields => {
         setBusy(true)
         setError("")
         try {
-            const data = await generateInterviewReport(fields)
+            const data = await generateInterviewReport(fields || {}, {
+                user: user.id, target: "plan", progress: setProgress, resumeOnly: !fields
+            })
             return data.interviewReport
         } catch (err) {
             setError(err.message)
         } finally {
             setBusy(false)
         }
-    }
+    }, [user.id])
 
-
-    const getResumePdf = async (standardOnly = false) => {
+    const getResumePdf = async (standardOnly = false, resumeOnly = false) => {
         setBusy(true)
         setError("")
         try {
-            const result = await generateResumePdf({ interviewReportId: interviewId, standardOnly })
+            const result = await generateResumePdf({ interviewReportId: interviewId, standardOnly }, {
+                user: user.id, target: interviewId, progress: setProgress, resumeOnly
+            })
             if (result.pdf.type !== "application/pdf" || !result.pdf.size) throw new Error("The server did not return a PDF.")
             return result
         } catch (err) {
@@ -58,6 +64,6 @@ export const useInterview = ({ history = true } = {}) => {
 
     return {
         loading: loaded?.key !== key, loadError: loaded?.key === key && loaded.error,
-        report, reports, latestStats: loaded?.latestStats, busy, error, setError, generateReport, getResumePdf
+        report, reports, latestStats: loaded?.latestStats, busy, error, setError, generateReport, getResumePdf, progress
     }
 }

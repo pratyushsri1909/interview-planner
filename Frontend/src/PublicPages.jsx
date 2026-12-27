@@ -99,6 +99,7 @@ const disclosures = [
     ["Target job descriptions","The job description is stored with each plan. Leave out confidential information and unnecessary identifiers from all inputs."],
     ["Processing with Google Gemini","Creating a plan or tailoring a PDF sends profile and job text to Gemini. Google may use unpaid service inputs and outputs to improve its products, including through human review. Remove all personal, sensitive and confidential information first. Automated contact checks can miss identifying details."],
     ["Saved interview plans","The app saves reports, questions, answers, estimates and source text in MongoDB under your account. Signing out does not delete saved plans."],
+    ["Interrupted requests","This browser keeps a request ID so you can reconnect. While processing a plan, MongoDB holds a temporary copy of the input text. The app clears that copy on completion or failure. Unfinished requests expire after an hour. Completed request records, including any selected résumé line numbers, expire after a day. Saved plans remain in your account."],
     ["Résumé PDFs","PDFs are generated on demand. A standard PDF formats saved résumé text, or your self-description if there is no résumé. It doesn’t require AI tailoring. Keep a downloaded copy and review it before sharing."],
     ["Session cookies","A session cookie keeps you signed in for up to one day. Log out on shared devices."],
     ["Sharing","The app does not publish your plans or send your application to employers. You choose where to send downloaded files."],
@@ -113,9 +114,9 @@ export function Privacy() {
             <span className="chip">{disclosures.length} sections</span></div>
         <div className="reading">
             <nav className="paper" aria-label="Document index"><strong className="label">Document index</strong>
-                {disclosures.map(([title], i)=><a key={title} href={"#item-"+i}>0{i+1}. {title}</a>)}</nav>
+                {disclosures.map(([title], i)=><a key={title} href={"#item-"+i}>{String(i+1).padStart(2,"0")}. {title}</a>)}</nav>
             <div>{disclosures.map(([title, body],i)=><section id={"item-"+i} key={title} className={i===3?"butter":""}>
-                <em>0{i+1}</em><div><h2>{title}</h2><p>{body}</p>
+                <em>{String(i+1).padStart(2,"0")}</em><div><h2>{title}</h2><p>{body}</p>
                 {i===3 && <a className="inline" href="https://ai.google.dev/gemini-api/terms">Gemini API terms ↗</a>}</div>
             </section>)}</div>
         </div>

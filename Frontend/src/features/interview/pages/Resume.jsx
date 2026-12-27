@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import FreeTierNotice from "../components/FreeTierNotice"
+import { useAuth } from "../../auth/hooks/useAuth"
+import { pendingKey } from "../services/jobs"
 
 function Reader({ content }) {
     return <article className="resume-reader" aria-label="Résumé text preview">
@@ -24,7 +26,8 @@ function Preview({ url, file, report, fallback }) {
         <div className="row label"><span className={"chip "+(fallback?"butter":"sage")}>{mode} PDF preview</span>
             <a href={url} className="inline" target="_blank" rel="noreferrer">Open preview ↗</a></div>
         <div role="status" tabIndex="-1" ref={status} className={"note "+(fallback?"butter":"sage")}>
-            {fallback && (file.reason === "quota" ? "Gemini quota reached. Try tailoring again later. " : "AI tailoring was unavailable. ")}
+            {fallback && (file.reason === "quota" ? "Gemini quota reached. Try tailoring again later. " :
+                file.reason === "timeout" ? "Gemini took too long to respond. Try tailoring again later. " : "AI tailoring was unavailable. ")}
             {file.standard ? "Your standard PDF uses your saved "+(report.resume?"résumé text":"self-description")+"." : "Tailored PDF ready for review."}
             {started && <strong> Download started.</strong>}
         </div>
@@ -41,7 +44,9 @@ function Preview({ url, file, report, fallback }) {
     </div>
 }
 
-export default function Resume({ report, busy, error, getResumePdf }) {
+export default function Resume({ report, busy, error, getResumePdf, progress }) {
+    const { user } = useAuth()
+    const pending = Boolean(pendingKey(user.id, report._id))
     const [result,setResult] = useState(null)
     const [standardOnly,setStandardOnly] = useState(false)
     const [confirmed,setConfirmed] = useState(false)
@@ -57,9 +62,9 @@ export default function Resume({ report, busy, error, getResumePdf }) {
     }, [])
 
     async function prepare(standard) {
-        if (!standard && needsConfirmation) return
+        if (!standard && !pending && needsConfirmation) return
         setStandardOnly(standard)
-        const file = await getResumePdf(standard)
+        const file = await getResumePdf(standard, pending && !standard)
         if (file && preview.current) {
             if (preview.current.url) URL.revokeObjectURL(preview.current.url)
             preview.current.url = URL.createObjectURL(file.pdf)
@@ -70,13 +75,14 @@ export default function Resume({ report, busy, error, getResumePdf }) {
     return <section className="stack">
         <div className="row section-title">
             <h2 className="display">{result?.file.standard?"Standard":"Job-tailored"} <em>Résumé Edition.</em></h2>
-            <button className="button primary-button tailor" disabled={busy || needsConfirmation} onClick={()=>prepare(false)}>{result?"Regenerate tailored PDF":"Generate tailored PDF"}</button>
+            <button className="button primary-button tailor" disabled={busy || (!pending && needsConfirmation)} onClick={()=>prepare(false)}>{pending?"Resume export":result?"Regenerate tailored PDF":"Generate tailored PDF"}</button>
         </div>
-        <FreeTierNotice checked={confirmed} onChange={setConfirmed}/>
+        {!pending && <FreeTierNotice checked={confirmed} onChange={setConfirmed}/>}
         <div className="export-grid">
             <div className="stack">
                 {busy && <div className="paper stack" role="status">
                     <h3>{standardOnly?"Formatting your PDF…":"Tailoring your résumé…"}</h3><div className="loader"/>
+                    <p>{progress}</p>
                 </div>}
                 {error && <div role="alert" className="stack">
                     <h3>Couldn’t generate the PDF.</h3>

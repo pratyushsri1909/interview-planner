@@ -18,7 +18,7 @@ async function start() {
     if (!process.env.GOOGLE_GENAI_API_KEY?.trim()) console.warn("Gemini is unconfigured. Generation will return 503.")
 
     const app = require("./src/app")
-    await connectToDB()
+    app.locals.initializing = true
     app.listen(port, production ? "0.0.0.0" : "localhost", error => {
         if (error) {
             console.error("Unable to listen on port", port, error.code)
@@ -26,6 +26,19 @@ async function start() {
         }
         console.log("Server is running on port", port)
     })
+    // Serve the SPA during cold starts, while API routes wait for MongoDB and indexes.
+    for (let attempt = 1; ; attempt++) {
+        try {
+            await connectToDB()
+            break
+        } catch (err) {
+            if (attempt >= 3) throw err
+            console.warn("Database startup delayed", attempt)
+            await new Promise(resolve => setTimeout(resolve, attempt * 2000))
+        }
+    }
+    app.locals.initializing = false
+    require("./src/services/generation.service").startWorker()
 }
 
 start().catch(error => {

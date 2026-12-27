@@ -49,8 +49,8 @@ test("live resume to interview plan to downloaded PDF in Chrome", { timeout: 420
         await page.keyboard.sendCharacter(jobDescription)
         await (await page.$("#resume")).uploadFile(files[0])
         await page.waitForFunction(name => document.body.innerText.includes(name), {}, basename(files[0]))
-        await submit(".generate-btn", "/api/interview/", 201)
-        await page.waitForSelector(".overview")
+        await submit(".generate-btn", "/api/interview/", 202)
+        await page.waitForSelector(".overview", { timeout: 240000 })
         const report = await Report.findOne()
         verifyReport(report, source, jobDescription)
         await page.waitForSelector(".source-excerpts")
@@ -71,7 +71,11 @@ test("live resume to interview plan to downloaded PDF in Chrome", { timeout: 420
         await page.waitForSelector(".report-title .primary-button")
         await page.click(".report-title .primary-button")
         await page.waitForSelector(".tailor")
-        const pdf = await submit(".tailor", "/api/interview/resume/pdf/" + report.id+"?preview=1", 200)
+        const [pdf] = await Promise.all([
+            page.waitForResponse(r => r.url().includes("/api/interview/jobs/") && r.url().endsWith("/pdf?preview=1"), { timeout: 240000 }),
+            submit(".tailor", "/api/interview/resume/pdf/" + report.id+"?preview=1", 202)
+        ])
+        assert.equal(pdf.status(), 200)
         const response = await pdf.json()
         assert.equal(pdf.headers()["x-resume-mode"], "tailored")
         await page.waitForSelector(".download")

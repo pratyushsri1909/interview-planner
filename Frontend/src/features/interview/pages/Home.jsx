@@ -3,16 +3,18 @@ import { Link, useNavigate } from "react-router"
 import { useInterview } from "../hooks/useInterview"
 import "../style/home.scss"
 import FreeTierNotice from "../components/FreeTierNotice"
+import { useAuth } from "../../auth/hooks/useAuth"
+import { pendingKey } from "../services/jobs"
 
-function Analysis() {
+function Analysis({ progress }) {
     useEffect(() => { window.scrollTo(0, 0) }, [])
     return <main className="wrap page split welcome analysis" role="status">
         <div className="stack">
             <span className="chip butter">Google Gemini · Analysis in progress</span>
             <h1>Preparing <em>your</em> interview plan.</h1>
-            <p>Keep this page open. Your report will appear here when the analysis is complete.</p>
+            <p>Stay here until your request is accepted. After that, you can come back through My Plans, even if you close this tab.</p>
             <div className="loader"/>
-            <span className="label accent">Comparing your profile with the role…</span>
+            <span className="label accent">{progress}</span>
             <p className="muted">Your report includes an estimated match, practice questions, skills to review and a seven-day preparation roadmap.</p>
         </div>
         <div className="paper desk"><div className="row label"><span className="accent">Studio synthesis</span>Your experience + target role</div>
@@ -22,7 +24,9 @@ function Analysis() {
 }
 
 export default function Home() {
-    const { busy, error, setError, generateReport } = useInterview({ history:false })
+    const { busy, error, setError, generateReport, progress } = useInterview({ history:false })
+    const { user } = useAuth()
+    const [restore] = useState(() => Boolean(pendingKey(user.id)))
     const [jobDescription,setJobDescription] = useState("")
     const [selfDescription,setSelfDescription] = useState("")
     const [resumeFile,setResumeFile] = useState(null)
@@ -37,6 +41,14 @@ export default function Home() {
     const jobField = useRef(null)
     const profileField = useRef(null)
     const navigate = useNavigate()
+    useEffect(() => {
+        if (!restore) return
+        const timer = setTimeout(async () => {
+            const data = await generateReport()
+            if (data && active.current) navigate("/interview/" + data._id, { replace: true })
+        }, 0)
+        return () => clearTimeout(timer)
+    }, [restore, generateReport, navigate])
     const hasProfile = Boolean(resumeFile || selfDescription.trim())
     const hasJob = Boolean(jobDescription.trim())
 
@@ -66,7 +78,21 @@ export default function Home() {
 
     const feedback = useRef(null)
     useEffect(() => { if (error) feedback.current?.focus() }, [error])
-    if (busy) return <Analysis/>
+    if (busy) return <Analysis progress={progress}/>
+    if (pendingKey(user.id)) return <main className="wrap page stack new-plan">
+        <div className="paper stack">
+            <h1>Check your <em>existing</em> request.</h1>
+            {error && <p role="alert" ref={feedback} tabIndex="-1">{error}</p>}
+            <p>Reconnect to check progress without submitting your profile again.</p>
+            <div className="actions">
+                <button className="button primary-button" onClick={async () => {
+                    const data = await generateReport()
+                    if (data && active.current) navigate("/interview/" + data._id)
+                }}>Reconnect</button>
+                <Link className="inline" to="/plans">Check saved plans ↗</Link>
+            </div>
+        </div>
+    </main>
     return <main className="wrap page stack new-plan">
         <div className="row brief-head">
             <div><span className="kicker">02. New interview dossier</span>
@@ -85,9 +111,9 @@ export default function Home() {
                 <span className="label accent">Analysis interrupted</span>
                 <h2>We couldn’t finish your plan.</h2>
                 <p>{error}</p>
-                <p>Your inputs are still on this page. You can review them below or retry.</p>
+                <p>{hasProfile && hasJob ? "Your inputs are still on this page. You can review them below or retry." : "Check your saved plans or enter your details again below."}</p>
                 <div className="actions">
-                    <button type="submit" className="button primary-button">Retry analysis</button>
+                    {hasProfile && hasJob && <button type="submit" className="button primary-button">Retry analysis</button>}
                     <button type="button" className="button" onClick={()=>{setError("");profileField.current.focus()}}>Edit inputs</button>
                     <Link className="inline" to="/plans" target="_blank">Check saved plans ↗</Link>
                 </div>

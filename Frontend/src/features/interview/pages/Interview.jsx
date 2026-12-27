@@ -71,7 +71,7 @@ function Roadmap({ days }) {
 }
 
 export default function Interview() {
-    const { report, busy, loadError, error, loading, getResumePdf } = useInterview()
+    const { report, busy, loadError, error, loading, getResumePdf, progress } = useInterview()
     const [params] = useSearchParams()
     if (loadError) return <main className="loading-screen">
         <h1>Report <em>unavailable.</em></h1>
@@ -111,7 +111,7 @@ export default function Interview() {
         {active==="behavioral" && <Practice key="behavioral" behavioral items={behavioralQuestions}/>}
         {active==="skills" && <Skills gaps={skillGaps}/>}
         {active==="roadmap" && <Roadmap days={preparationPlan}/>}
-        {active==="resume" && <Resume key={report._id} report={report} getResumePdf={getResumePdf} busy={busy} error={error}/>}
+        {active==="resume" && <Resume key={report._id} report={report} getResumePdf={getResumePdf} busy={busy} error={error} progress={progress}/>}
         {!overview && !journal && navigation}
     </main>
 }

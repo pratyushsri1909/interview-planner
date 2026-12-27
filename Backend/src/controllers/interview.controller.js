@@ -1,7 +1,8 @@
 const { z } = require("zod")
 const { extractResume } = require("../services/resume.service")
 const { HttpError } = require("../middlewares/errors")
-const { generateInterviewReport, generateResumePdf } = require("../services/ai.service")
+const { generateInterviewReport, generateResumePdf, checkInputs } = require("../services/ai.service")
+const jobs = require("../services/generation.service")
 const interviewReportModel = require("../models/interviewReport.model")
 
 // Multipart encoders turn textarea newlines into CRLF. Count them as the browser does.
@@ -24,6 +25,11 @@ async function generateInterViewReportController(req, res) {
     const { selfDescription, jobDescription } = parsed.data
     if (!req.file && !selfDescription) throw new HttpError(400, "Add a resume or self-description.")
     const resume = req.file ? await extractResume(req.file) : ""
+    if (req.get("Idempotency-Key")) {
+        checkInputs([resume, selfDescription, jobDescription])
+        const job = await jobs.submit(req.user.id, req.get("Idempotency-Key"), "plan", { resume, selfDescription, jobDescription })
+        return res.status(202).json(job)
+    }
     const interViewReportByAi = await generateInterviewReport({ resume, selfDescription, jobDescription })
 
     const interviewReport = await interviewReportModel.create({
@@ -89,9 +95,26 @@ async function generateResumePdfController(req, res) {
 
     const { resume, jobDescription, selfDescription } = interviewReport
 
-    const { buffer, mode, reason, preview } = await generateResumePdf({
+    if (req.get("Idempotency-Key") && req.query.mode !== "standard") {
+        checkInputs([resume, selfDescription, jobDescription])
+        const job = await jobs.submit(req.user.id, req.get("Idempotency-Key"), "resume", { report: interviewReport.id })
+        return res.status(202).json(job)
+    }
+    const result = await generateResumePdf({
         resume, jobDescription, selfDescription, standardOnly: req.query.mode === "standard"
     })
+    sendPdf(req, res, result, interviewReportId)
+}
+
+async function generationStatus(req, res) {
+    res.json(await jobs.status(req.user.id, req.params.key))
+}
+
+async function downloadGeneration(req, res) {
+    sendPdf(req, res, await jobs.resumeResult(req.user.id, req.params.key), req.params.key)
+}
+
+function sendPdf(req, res, { buffer, mode, reason, preview }, interviewReportId) {
     if (reason) res.set("X-Resume-Fallback", reason)
     res.set("X-Resume-Mode", mode)
     // The reader view and the download share one selection and one PDF render.
@@ -106,4 +129,4 @@ async function generateResumePdfController(req, res) {
     res.send(buffer)
 }
 
-module.exports = { generateInterViewReportController, getInterviewReportByIdController, getAllInterviewReportsController, generateResumePdfController }
+module.exports = { generateInterViewReportController, getInterviewReportByIdController, getAllInterviewReportsController, generateResumePdfController, generationStatus, downloadGeneration }
