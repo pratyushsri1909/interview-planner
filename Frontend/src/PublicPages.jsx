@@ -118,7 +118,10 @@ export function Privacy() {
                 {disclosures.map(([title], i)=><a key={title} href={"#item-"+i}>{String(i+1).padStart(2,"0")}. {title}</a>)}</nav>
             <div>{disclosures.map(([title, body],i)=><section id={"item-"+i} key={title} className={i===3?"butter":""}>
                 <em>{String(i+1).padStart(2,"0")}</em><div><h2>{title}</h2><p>{body}</p>
-                {i===3 && <a className="inline" href="https://ai.google.dev/gemini-api/terms">Gemini API terms ↗</a>}</div>
+                {i===3 && <>
+                    {import.meta.env.PUBLIC_DEMO && <p>This free demo is for professional use by adults aged 18 or older in an <a className="inline" href="https://ai.google.dev/gemini-api/docs/available-regions">eligible region</a> outside the EEA, UK and Switzerland.</p>}
+                    <a className="inline" href="https://ai.google.dev/gemini-api/terms">Gemini API terms ↗</a>
+                </>}</div>
             </section>)}</div>
         </div>
     </main>

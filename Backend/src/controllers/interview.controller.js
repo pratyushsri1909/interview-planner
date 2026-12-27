@@ -30,7 +30,7 @@ async function readProfile(req) {
     return { resume, selfDescription, jobDescription }
 }
 
-// Preview stays in memory and is available before the Gemini confirmation.
+// Preview stays in memory and never starts a Gemini request.
 async function reviewProfile(req, res) {
     res.json(reviewContacts(await readProfile(req)))
 }

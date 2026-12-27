@@ -9,6 +9,13 @@ const Report = require("../src/models/interviewReport.model")
 const ai = require("../src/services/ai.service")
 
 test("durable AI requests, ownership, idempotency and recovery", { timeout: 120000 }, async t => {
+    // Exercise both hosted generation routes without a browser confirmation header.
+    const previous = process.env.RENDER
+    process.env.RENDER = "true"
+    t.after(() => {
+        if (previous === undefined) delete process.env.RENDER
+        else process.env.RENDER = previous
+    })
     const url = await startTestApp(t)
     const root = url + "/api/interview/"
     const app = require("../src/app")

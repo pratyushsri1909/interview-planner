@@ -1,9 +1,6 @@
 import { api } from "../../../api"
 import { runJob, waitForServer } from "./jobs"
 
-const demoHeaders = import.meta.env.PUBLIC_DEMO ? { "X-Demo-Eligibility": "confirmed" } : {}
-
-
 function profileForm({ jobDescription = "", selfDescription = "", resumeFile, resumeText }) {
     const formData = new FormData()
     formData.append("jobDescription", jobDescription)
@@ -24,7 +21,7 @@ export async function reviewProfile(fields, options) {
 export const generateInterviewReport = async (fields, options) => {
     const formData = profileForm(fields)
     const job = await runJob(options, config => api.post("/api/interview/", formData, {
-        ...config, headers: { ...config.headers, ...demoHeaders, "X-Contact-Review": "1" }
+        ...config, headers: { ...config.headers, "X-Contact-Review": "1" }
     }))
     return { interviewReport: { _id: job.reportId } }
 
@@ -64,7 +61,7 @@ export const generateResumePdf = async ({ interviewReportId, standardOnly }, opt
         })
     } else {
         response = await runJob(options, config => api.post(endpoint, null, {
-            ...config, headers: { ...config.headers, ...demoHeaders }, params: { preview: 1 }
+            ...config, params: { preview: 1 }
         }), async (job, config) => {
             if (job.reportId !== interviewReportId) throw new Error("Export belongs to another plan.")
             return api.get(`/api/interview/jobs/${job.key}/pdf`, { ...config, params: { preview: 1 }, timeout: 90000 })

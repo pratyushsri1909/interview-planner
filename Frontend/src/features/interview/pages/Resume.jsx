@@ -49,8 +49,6 @@ export default function Resume({ report, busy, error, getResumePdf, progress }) 
     const pending = Boolean(pendingKey(user.id, report._id))
     const [result,setResult] = useState(null)
     const [standardOnly,setStandardOnly] = useState(false)
-    const [confirmed,setConfirmed] = useState(false)
-    const needsConfirmation = import.meta.env.PUBLIC_DEMO && !confirmed
 
     const preview = useRef(null)
     useEffect(() => {
@@ -62,7 +60,6 @@ export default function Resume({ report, busy, error, getResumePdf, progress }) 
     }, [])
 
     async function prepare(standard) {
-        if (!standard && !pending && needsConfirmation) return
         setStandardOnly(standard)
         const file = await getResumePdf(standard, pending && !standard)
         if (file && preview.current) {
@@ -75,9 +72,8 @@ export default function Resume({ report, busy, error, getResumePdf, progress }) 
     return <section className="stack">
         <div className="row section-title">
             <h2 className="display">{result?.file.standard?"Standard":"Job-tailored"} <em>Résumé Edition.</em></h2>
-            <button className="button primary-button tailor" disabled={busy || (!pending && needsConfirmation)} onClick={()=>prepare(false)}>{pending?"Resume export":result?"Regenerate tailored PDF":"Generate tailored PDF"}</button>
+            <button className="button primary-button tailor" disabled={busy} onClick={()=>prepare(false)}>{pending?"Resume export":result?"Regenerate tailored PDF":"Generate tailored PDF"}</button>
         </div>
-        {!pending && <FreeTierNotice checked={confirmed} onChange={setConfirmed}/>}
         <div className="export-grid">
             <div className="stack">
                 {busy && <div className="paper stack" role="status">
@@ -100,7 +96,7 @@ export default function Resume({ report, busy, error, getResumePdf, progress }) 
                 <div className="paper stack">
                     <h3 className="label accent">What tailoring includes</h3>
                     <p>Gemini picks relevant lines from your saved profile and arranges them by section for this job.</p>
-                    <p>Only tailor a plan with de-identified inputs. If your saved plan contains personal or confidential details, use the standard PDF below.</p>
+                    <p>If your plan contains personal or confidential details, use the standard PDF below. <FreeTierNotice/></p>
                 </div>
                 <div className="note butter stack"><h3 className="label">Standard edition</h3>
                     <p>Format your saved {report.resume?"résumé text":"self-description"} in its original order without sending a new request to Gemini.</p>

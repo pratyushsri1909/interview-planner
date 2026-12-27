@@ -52,6 +52,8 @@ test("built SPA with Express, MongoDB and Chrome", { timeout: 300000 }, async t 
         await page.setViewport({width:1440,height:850})
         await click('a[href="/register"]')
         await wait("#username")
+        assert.equal(await page.$eval(".password + small", el => el.textContent), "At least 8 characters")
+        assert.equal(await page.$eval("#password", el => el.minLength), 8)
         await fits("register")
         await page.type("#username", "browser")
         await page.type("#email", email)
@@ -63,6 +65,8 @@ test("built SPA with Express, MongoDB and Chrome", { timeout: 300000 }, async t 
         await fits("empty")
         await click(".empty-plans .primary-button")
         await wait("#jobDescription")
+        assert.equal(await page.$('main input[type="checkbox"]'), null)
+        assert.equal(await page.$eval(".generate-btn", el => el.disabled), false)
         await fits("new")
         await click(".generate-btn")
         await contains("Enter your target job description")
@@ -210,6 +214,8 @@ test("built SPA with Express, MongoDB and Chrome", { timeout: 300000 }, async t 
         await fits("roadmap")
         await section("resume")
         await wait(".tailor")
+        assert.equal(await page.$('main input[type="checkbox"]'), null)
+        assert.equal(await page.$eval(".tailor", el => el.disabled), false)
         await fits("prepare")
         const [pdf] = await Promise.all([
             page.waitForResponse(r => r.url().includes("/api/interview/jobs/") && r.url().endsWith("/pdf?preview=1"), { timeout: 90000 }),

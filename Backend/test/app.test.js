@@ -45,6 +45,16 @@ test("readiness, request origin and JSON errors", async () => {
     await request("interview/", 401)
 })
 
+test("registration keeps both password limits with plain-language feedback", async () => {
+    const fields = { username: "limits", email: "limits@example.test" }
+    const short = await request("auth/register", 400, null, { ...fields, password: "x".repeat(7) })
+    assert.match(short.body.message, /at least 8 characters/i)
+    const long = await request("auth/register", 400, null, { ...fields, password: "é".repeat(37) })
+    assert.match(long.body.message, /too long/i)
+    assert.doesNotMatch(short.body.message + long.body.message, /72 bytes/)
+    await request("auth/register", 201, null, { ...fields, password: "x".repeat(8) })
+})
+
 test("registration, duplicate, login, session restoration and logout", async () => {
     const { fields, setCookie, cookie, body } = await register("Owner")
     assert.match(setCookie, /HttpOnly/)

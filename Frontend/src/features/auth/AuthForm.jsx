@@ -37,7 +37,7 @@ export default function AuthForm({ register, busy, error, handleSubmit, setEmail
                             </svg>
                         </button>
                     </div>
-                    {register && <small>At least 8 characters, up to 72 bytes.</small>}</div>
+                    {register && <small>At least 8 characters</small>}</div>
                 {error && <p role="alert">{error}</p>}
                 <button disabled={busy} type="submit" className={"button primary-button"+(register?" orange":"")}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
             </form>

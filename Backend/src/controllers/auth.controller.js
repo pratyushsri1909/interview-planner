@@ -32,7 +32,10 @@ function startSession(res, user, status, message) {
 async function registerUserController(req, res) {
     const fields = registration.safeParse(req.body)
     if (!fields.success) {
-        return res.status(400).json({ message: "Use a 2–50 character username, a valid email and a password of at least 8 characters (up to 72 bytes)." })
+        if (typeof req.body?.password === "string" && Buffer.byteLength(req.body.password) > 72) {
+            return res.status(400).json({ message: "That password is too long. Please choose a shorter one." })
+        }
+        return res.status(400).json({ message: "Use a 2–50 character username, a valid email and a password of at least 8 characters." })
     }
     const { username, password } = fields.data
     const email = fields.data.email.toLowerCase()

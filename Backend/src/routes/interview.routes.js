@@ -11,12 +11,6 @@ interviewRouter.use(authMiddleware.authUser, (req, res, next) => {
     }
     next()
 })
-function requireDemoConfirmation(req, res, next) {
-    if (process.env.RENDER === "true" && req.get("X-Demo-Eligibility") !== "confirmed") {
-        return res.status(400).json({ message: "Confirm eligibility and remove personal information before using Gemini." })
-    }
-    next()
-}
 const generationLimit = rateLimit({
     windowMs: 60000, limit: 10, keyGenerator: req => req.user.id,
     message: { message: "Please wait one minute before generating another document." }
@@ -29,7 +23,7 @@ const generationLimit = rateLimit({
  * @description generate new interview report on the basis of user self description,resume pdf and job description.
  * @access private
  */
-interviewRouter.post("/", requireDemoConfirmation, generationLimit, upload, interviewController.generateInterViewReportController)
+interviewRouter.post("/", generationLimit, upload, interviewController.generateInterViewReportController)
 interviewRouter.post("/review", generationLimit, upload, interviewController.reviewProfile)
 interviewRouter.get("/jobs/:key", interviewController.generationStatus)
 interviewRouter.get("/jobs/:key/pdf", generationLimit, interviewController.downloadGeneration)
@@ -55,10 +49,7 @@ interviewRouter.get("/", interviewController.getAllInterviewReportsController)
  * @description generate resume pdf on the basis of user self description, resume content and job description.
  * @access private
  */
-interviewRouter.post("/resume/pdf/:interviewReportId", (req, res, next) => {
-    if (req.query.mode === "standard") return next()
-    requireDemoConfirmation(req, res, next)
-}, generationLimit, interviewController.generateResumePdfController)
+interviewRouter.post("/resume/pdf/:interviewReportId", generationLimit, interviewController.generateResumePdfController)
 
 
 

@@ -42,7 +42,6 @@ export default function Home() {
     const [reviewing,setReviewing] = useState(false)
     const [fileError,setFileError] = useState("")
     const [validate,setValidate] = useState(false)
-    const [confirmed,setConfirmed] = useState(false)
     const active = useRef(false)
     useEffect(() => {
         active.current = true
@@ -65,7 +64,6 @@ export default function Home() {
     function selectFile(file) {
         setError("")
         setFileError("")
-        setConfirmed(false)
         setReview(null)
         setResumeText("")
         if (file && (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 5 * 1024 * 1024)) {
@@ -86,7 +84,6 @@ export default function Home() {
             setResumeText(cleaned.resume)
             setSelfDescription(cleaned.selfDescription)
             setJobDescription(cleaned.jobDescription)
-            setConfirmed(false)
             setFileError("")
             setValidate(!reviewOnly)
         } else if (data?._id) navigate("/interview/" + data._id)
@@ -98,10 +95,6 @@ export default function Home() {
         setValidate(true)
         if (!hasJob) return jobField.current.focus()
         if (!hasProfile) return profileField.current.focus()
-        if (import.meta.env.PUBLIC_DEMO && !confirmed) {
-            e.currentTarget.querySelector('input[type="checkbox"][required]')?.reportValidity()
-            return
-        }
         await submitProfile(false)
     }
 
@@ -163,7 +156,7 @@ export default function Home() {
                     {review?.hasResume ? <div className="stack">
                         <div className="row label"><label htmlFor="resumeText">Editable résumé text</label><span>{resumeText.length} / 50000</span></div>
                         <textarea id="resumeText" maxLength={50000} value={resumeText}
-                            onChange={e=>{setResumeText(e.target.value);setError("");setConfirmed(false)}}/>
+                            onChange={e=>{setResumeText(e.target.value);setError("")}}/>
                         <button className="text-button" type="button" onClick={()=>selectFile(null)}>Discard résumé text and choose another file</button>
                     </div> : <>
                     <p>Upload a résumé or describe your experience. Remove names and confidential information. You can check for contact details before sending anything to Gemini.</p>
@@ -208,10 +201,9 @@ export default function Home() {
                         aria-invalid={validate&&!hasJob} placeholder="Paste the job title, responsibilities and required skills from the listing."
                         onChange={e=>{setJobDescription(e.target.value);setError("")}}/>
                     {validate&&!hasJob && <p role="alert">Enter your target job description. It’s required even with a résumé.</p>}
-                    <p className="note muted">Google Gemini receives your profile text and job description. Use only non-personal, non-confidential text. Both inputs are saved with your report. <Link className="inline" to="/privacy" target="_blank">Privacy &amp; data ↗</Link></p>
+                    <p className="note muted">Gemini receives your profile and job description. Both are saved with your plan. Leave out personal and confidential details. <FreeTierNotice/></p>
                     <button type="button" className="button review-btn" disabled={!hasProfile && !hasJob}
                         onClick={()=>submitProfile(true)}>{review?"Check text again":"Review and remove contact details"}</button>
-                    <FreeTierNotice checked={confirmed} onChange={setConfirmed}/>
                     <div className="row"><span className="label">Saved to My Plans</span>
                         <button className="button primary-button generate-btn" type="submit">{error && !reviewing?"Try again":"Generate my interview plan"} ↗</button></div>
                 </section>
