@@ -3,12 +3,14 @@ const { extractResume } = require("../services/resume.service")
 const { HttpError } = require("../middlewares/errors")
 const { generateInterviewReport, generateResumePdf, checkInputs } = require("../services/ai.service")
 const jobs = require("../services/generation.service")
+const { reviewContacts } = require("../services/contact.service")
 const interviewReportModel = require("../models/interviewReport.model")
 
 // Multipart encoders turn textarea newlines into CRLF. Count them as the browser does.
 const field = z.string().transform(value => value.replace(/\r\n?/g, "\n").trim())
 const profile = z.object({
-    jobDescription: field.pipe(z.string().min(1).max(5000)),
+    resumeText: field.pipe(z.string().max(50000)).default(""),
+    jobDescription: field.pipe(z.string().max(5000)).default(""),
     selfDescription: field.pipe(z.string().max(5000)).default("")
 }).strict()
 
@@ -19,12 +21,31 @@ async function ownedReport(id, user) {
     return report
 }
 
-async function generateInterViewReportController(req, res) {
+async function readProfile(req) {
     const parsed = profile.safeParse(req.body)
-    if (!parsed.success) throw new HttpError(400, "Enter a job description and keep both fields within 5,000 characters.")
-    const { selfDescription, jobDescription } = parsed.data
-    if (!req.file && !selfDescription) throw new HttpError(400, "Add a resume or self-description.")
-    const resume = req.file ? await extractResume(req.file) : ""
+    if (!parsed.success) throw new HttpError(400, "Keep résumé text within 50,000 characters and other fields within 5,000 each.")
+    const { resumeText, selfDescription, jobDescription } = parsed.data
+    if (req.file && resumeText) throw new HttpError(400, "Choose a file or edited résumé text.")
+    const resume = req.file ? await extractResume(req.file) : resumeText
+    return { resume, selfDescription, jobDescription }
+}
+
+// Preview stays in memory and is available before the Gemini confirmation.
+async function reviewProfile(req, res) {
+    res.json(reviewContacts(await readProfile(req)))
+}
+
+async function generateInterViewReportController(req, res) {
+    const input = await readProfile(req)
+    const { resume, selfDescription, jobDescription } = input
+    if (!jobDescription) throw new HttpError(400, "Enter a job description.")
+    if (!resume && !selfDescription) throw new HttpError(400, "Add a resume or self-description.")
+    if (req.get("X-Contact-Review") === "1") {
+        const review = reviewContacts(input)
+        if (Object.keys(review.removed).length) {
+            return res.status(422).json({ message: "Review the cleaned text before sending it to Gemini.", review })
+        }
+    }
     if (req.get("Idempotency-Key")) {
         checkInputs([resume, selfDescription, jobDescription])
         const job = await jobs.submit(req.user.id, req.get("Idempotency-Key"), "plan", { resume, selfDescription, jobDescription })
@@ -129,4 +150,4 @@ function sendPdf(req, res, { buffer, mode, reason, preview }, interviewReportId)
     res.send(buffer)
 }
 
-module.exports = { generateInterViewReportController, getInterviewReportByIdController, getAllInterviewReportsController, generateResumePdfController, generationStatus, downloadGeneration }
+module.exports = { reviewProfile, generateInterViewReportController, getInterviewReportByIdController, getAllInterviewReportsController, generateResumePdfController, generationStatus, downloadGeneration }

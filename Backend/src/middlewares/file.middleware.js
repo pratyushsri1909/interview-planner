@@ -5,7 +5,7 @@ const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
         fileSize: 5 * 1024 * 1024,
-        fieldSize: 20000, files: 1, fields: 2, parts: 4
+        fieldSize: 200000, files: 1, fields: 3, parts: 5
     }
 })
 

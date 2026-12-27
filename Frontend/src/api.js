@@ -33,6 +33,7 @@ api.interceptors.response.use(response => response, async error => {
         : response ? "The server is restarting or temporarily unavailable."
         : "The connection was interrupted. Check your network and try again."
     const issue = new Error(data?.message || fallback, { cause: error })
+    if (response?.status === 422 && data?.review) issue.review = data.review
     issue.temporary = temporary
     issue.status = response?.status
     throw issue

@@ -4,18 +4,27 @@ import { runJob, waitForServer } from "./jobs"
 const demoHeaders = import.meta.env.PUBLIC_DEMO ? { "X-Demo-Eligibility": "confirmed" } : {}
 
 
-/**
- * @description Service to generate interview report based on user self description, resume and job description.
- */
-export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile }, options) => {
-
+function profileForm({ jobDescription = "", selfDescription = "", resumeFile, resumeText }) {
     const formData = new FormData()
     formData.append("jobDescription", jobDescription)
     formData.append("selfDescription", selfDescription)
     if (resumeFile) formData.append("resume", resumeFile)
+    else if (resumeText) formData.append("resumeText", resumeText)
+    return formData
+}
 
+export async function reviewProfile(fields, options) {
+    await waitForServer(options.progress)
+    options.progress("Checking your text for contact details…")
+    return (await api.post("/api/interview/review", profileForm(fields), {
+        headers: { "X-Account-Id": options.user }, timeout: 90000
+    })).data
+}
+
+export const generateInterviewReport = async (fields, options) => {
+    const formData = profileForm(fields)
     const job = await runJob(options, config => api.post("/api/interview/", formData, {
-        ...config, headers: { ...config.headers, ...demoHeaders }
+        ...config, headers: { ...config.headers, ...demoHeaders, "X-Contact-Review": "1" }
     }))
     return { interviewReport: { _id: job.reportId } }
 

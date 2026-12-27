@@ -30,6 +30,7 @@ const generationLimit = rateLimit({
  * @access private
  */
 interviewRouter.post("/", requireDemoConfirmation, generationLimit, upload, interviewController.generateInterViewReportController)
+interviewRouter.post("/review", generationLimit, upload, interviewController.reviewProfile)
 interviewRouter.get("/jobs/:key", interviewController.generationStatus)
 interviewRouter.get("/jobs/:key/pdf", generationLimit, interviewController.downloadGeneration)
 

@@ -12,6 +12,8 @@ That’s the kind of practice I wanted from Interview Planner. Give it a résum�
 
 You can get a feel for the app without uploading a résumé. Sign in, create a plan and describe one project in a few sentences. Include a technical decision you made and a problem you had to solve. Then paste the responsibilities from a job you’re interested in.
 
+If your PDF has a phone number or the job post includes a recruiter’s email, use **Review and remove contact details**. The app gives you an editable copy and flags which fields changed. You can check it for names, private details or missing text before generating your plan. This review runs on the app server without saving a report or calling Gemini. Your original file stays unchanged.
+
 - **Practice out loud.** Start with the five technical questions or the five behavioral questions. I kept the guidance hidden so you can give your own answer before seeing what the interviewer is looking for.
 - **Decide what to study.** Check the excerpts from your profile and the job listing, then use the seven-day roadmap to work through the gaps. The match score is an estimate.
 - **Come back to it.** Open a saved plan from **My Plans** to practice the same questions again. Creating a new plan runs a fresh analysis.

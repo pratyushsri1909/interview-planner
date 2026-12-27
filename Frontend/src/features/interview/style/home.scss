@@ -59,6 +59,10 @@
 .brief-head .chip,.brief .chip {font-size:.7rem}
 .brief-head .coral {color:#881a12}
 .new-plan .validation-summary {border:1px solid;border-radius:4px}
+.new-plan .contact-review {gap:.65rem;border:1px solid var(--ink);scroll-margin-top:6rem}
+.contact-review ul {padding-left:1.25rem}
+.brief #resumeText {min-height:20rem;line-height:1.5}
+.brief .review-btn {white-space:normal;text-align:center}
 .new-plan .recovery {width:min(100%,680px);margin:auto;padding:var(--gap);background:var(--paper);border:1px solid;color:var(--ink);gap:1rem}
 .brief section:has([aria-invalid=true]),.brief .upload-section:has([role=alert]) .dropzone {border-color:#b91c1c}
 .brief .upload-section:has([role=alert]) .dropzone {color:#881a12}

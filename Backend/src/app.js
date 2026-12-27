@@ -75,7 +75,7 @@ app.use((err, req, res, next) => {
     if (err instanceof multer.MulterError) {
         const large = ["LIMIT_FILE_SIZE", "LIMIT_FIELD_VALUE"].includes(err.code)
         return res.status(large ? 413 : 400).json({ message: large
-            ? "Upload a file up to 5 MB and keep each text field within 5,000 characters."
+            ? "Upload a file up to 5 MB. Keep résumé text within 50,000 characters and other fields within 5,000 each."
             : "Upload one resume in the resume field." })
     }
     if (err.type === "entity.parse.failed") return res.status(400).json({ message: "Invalid JSON." })

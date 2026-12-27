@@ -2,6 +2,7 @@ const { GoogleGenAI } = require("@google/genai")
 const { z } = require("zod")
 const puppeteer = require("puppeteer")
 const { HttpError } = require("../middlewares/errors")
+const { cleanField } = require("./contact.service")
 const { sourceExcerpt, selectionSchema, selectedResume, InvalidSelection } = require("./evidence")
 
 const text = z.string().trim().min(1).max(4000)
@@ -61,8 +62,7 @@ function geminiResponseSchema(schema) {
 // A backstop for obvious contact information, not a guarantee of anonymity.
 // Run before both Gemini calls, including exports from previously saved plans.
 function checkInputs(values) {
-    const contact = /@[^\s@]+\.[^\s@]+|(?:linkedin\.com\/in|github\.com)\/[^\s/]+|(?:^|[^\d])(?:\+?\d[ ().-]?){10,15}(?!\d)/i
-    if (values.some(value => value && contact.test(value.normalize("NFKC")))) {
+    if (values.some(value => value && cleanField(value).removed.length)) {
         throw new HttpError(400, "Remove contact details from the résumé, self-description and job description before using Gemini. For an existing plan, you can still use the standard PDF.")
     }
 }

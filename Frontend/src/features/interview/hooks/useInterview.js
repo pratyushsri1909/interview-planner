@@ -1,4 +1,4 @@
-import { getAllInterviewReports, generateInterviewReport, getInterviewReportById, generateResumePdf } from "../services/interview.api"
+import { getAllInterviewReports, generateInterviewReport, getInterviewReportById, generateResumePdf, reviewProfile } from "../services/interview.api"
 import { createContext, useContext, useEffect, useState, useCallback } from "react"
 import { useAuth } from "../../auth/hooks/useAuth"
 import { useParams } from "react-router"
@@ -31,15 +31,16 @@ export const useInterview = ({ history = true } = {}) => {
         return () => { current = false }
     }, [history, interviewId, key, setReport, setReports])
 
-    const generateReport = useCallback(async fields => {
+    const generateReport = useCallback(async (fields, reviewOnly = false) => {
         setBusy(true)
         setError("")
         try {
-            const data = await generateInterviewReport(fields || {}, {
-                user: user.id, target: "plan", progress: setProgress, resumeOnly: !fields
-            })
+            const options = { user: user.id, target: "plan", progress: setProgress, resumeOnly: !fields }
+            if (reviewOnly) return { review: await reviewProfile(fields, options) }
+            const data = await generateInterviewReport(fields || {}, options)
             return data.interviewReport
         } catch (err) {
+            if (fields && err.review) return { review: err.review }
             setError(err.message)
         } finally {
             setBusy(false)
